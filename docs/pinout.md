@@ -21,6 +21,10 @@ Stock Ra-01 breakouts often omit DIO2 from the header. Continuous OOK TX needs t
 
 On the Ra-01 module itself, **DIO2 is pin 7**, on the **bottom edge** (the side where the antenna wire is soldered). From the antenna end it is the **7th pad**, i.e. the **second pad from the right** on that edge.
 
+![Ra-01 V4.0 (433 MHz, SX1278) with the DIO2 pad (pin 7) circled on the bottom edge](images/ra01-dio2-pin7.jpg)
+
+*Ra-01 V4.0 @ 433 MHz (SX1278) used in this build. Its breakout header does not expose DIO2, so the fly-wire goes straight to the circled pad on the module.*
+
 **Bottom edge, left → right (antenna side):**
 
 | # from ANT | Pad   | Notes |
