@@ -1,16 +1,17 @@
-# Labeled RF captures
+# Labeled RF captures (example remote)
 
-OEM ceiling fan/light remote @ ~433.92 MHz OOK (RSSI envelope).
-Timings in microseconds: `+mark -space`. Prefer ~59-pulse frames.
+These dumps are from **one specific OEM ceiling fan/light remote** @ ~433.92 MHz OOK.  
+They are a **worked example** — replace them when cloning a different remote.
 
-These files were used to decode the protocol and to build [`include/raw_pulses.h`](../include/raw_pulses.h) for production `dio2raw` TX.
+**How to capture your own:** [docs/capturing.md](../docs/capturing.md)
+
+Timings in microseconds: `+mark -space`. Prefer ~59-pulse frames for this OEM family.
 
 | Doc | Link |
 |-----|------|
-| Protocol | [docs/protocol.md](../docs/protocol.md) |
+| Capturing / adapting | [docs/capturing.md](../docs/capturing.md) |
+| Protocol (this remote) | [docs/protocol.md](../docs/protocol.md) |
 | Hardware / DIO2 | [docs/pinout.md](../docs/pinout.md) |
-| User guide | [docs/user-guide.md](../docs/user-guide.md) |
-| Firmware | [docs/firmware.md](../docs/firmware.md) |
 
 | # | Button | File |
 |---|--------|------|
@@ -28,3 +29,10 @@ These files were used to decode the protocol and to build [`include/raw_pulses.h
 | 12 | 8h timer | `12_timer_8h.txt` |
 | 13 | Breeze | `13_breeze.txt` |
 | 14 | Switch directions | `14_switch_directions.txt` |
+
+Regenerate firmware tables after editing captures:
+
+```bash
+python3 scripts/decode_captures.py
+python3 scripts/gen_raw_pulses.py
+```

@@ -11,6 +11,7 @@ PlatformIO / Arduino-ESP32 project. Build: `pio run` · Upload: `pio run -t uplo
 | [`src/wifi_mgr.cpp`](../src/wifi_mgr.cpp) | SoftAP / STA, NVS Preferences, mDNS |
 | [`src/web_ui.cpp`](../src/web_ui.cpp) | Async HTTP UI + JSON API |
 | [`src/switches.cpp`](../src/switches.cpp) | Debounce, solo TX, sync-pair / Wi‑Fi reset |
+| [`src/capture.cpp`](../src/capture.cpp) | Serial `capture` RSSI OOK pulse dump |
 | [`include/pins.h`](../include/pins.h) | GPIO map |
 | [`include/protocol.h`](../include/protocol.h) | Device ID + 9-bit commands |
 | [`include/raw_pulses.h`](../include/raw_pulses.h) | Raw µs captures for each button |
@@ -96,6 +97,10 @@ Hostname rules: 1–31 chars, start with letter, `[A-Za-z0-9-]`, no trailing hyp
 | POST | `/api/wifi` | `hostname`, `ssid`, `pass` → save + reboot |
 | POST | `/api/wifi/reset` | Clear home Wi‑Fi + reboot |
 
+`/api/*` rejects requests whose `Host` is not the device IP, `<hostname>` or `<hostname>.local` (DNS rebinding), and POSTs with a cross-site `Origin` (CSRF). Bad input to `/api/wifi` gets a 400 before anything is saved.
+
+Gesture logic host test: `c++ -std=c++17 -Itest/stubs -Iinclude test/switches_host_test.cpp src/switches.cpp -o /tmp/sw && /tmp/sw`
+
 ### `/api/status` example
 
 ```json
@@ -121,13 +126,12 @@ Hostname rules: 1–31 chars, start with letter, `[A-Za-z0-9-]`, no trailing hyp
 stateDiagram-v2
   [*] --> Idle
   Idle --> SoloWait: one edge
-  SoloWait --> Idle: other joins within 50ms / sync
-  SoloWait --> TxSolo: 50ms alone
-  Idle --> Sync1: both within 50ms
-  Sync1 --> TxBoth: 250ms no more sync
-  Sync1 --> Sync2: 2nd sync pair
-  Sync2 --> Sync3: 3rd sync pair
-  Sync2 --> Idle: gesture timeout 6s
+  SoloWait --> Sync1: other joins within 150ms
+  SoloWait --> TxSolo: 150ms alone
+  Sync1 --> TxBoth: 1s no more pairs
+  Sync1 --> Sync2: 2nd sync pair within 1s
+  Sync2 --> Sync3: 3rd sync pair within 1s
+  Sync2 --> Idle: 1s no more pairs (no RF)
   Sync3 --> SoftAP: clear WiFi reboot
   TxSolo --> Idle
   TxBoth --> Idle
@@ -138,9 +142,8 @@ Constants ([`src/switches.cpp`](../src/switches.cpp)):
 | Name | Value | Role |
 |------|-------|------|
 | `DEBOUNCE_MS` | 50 | Mechanical debounce |
-| `SYNC_PAIR_MS` | 50 | Max gap between edges to count as one sync pair |
-| `SYNC_RF_DELAY_MS` | 250 | Delay after 1st sync before TX both |
-| `GESTURE_WINDOW_MS` | 6000 | Max time to complete 2nd/3rd sync |
+| `SYNC_PAIR_MS` | 150 | Max gap between edges to count as one sync pair; also solo TX delay |
+| `SYNC_SETTLE_MS` | 1000 | Quiet time after last pair before acting; max gap between pairs |
 | `RESET_SYNC_PAIRS` | 3 | Sync pairs needed for Wi‑Fi reset |
 
 ---
@@ -151,6 +154,7 @@ Line-based, 115200 8N1, case-insensitive:
 
 - `help` / `list` / `?`
 - `send <1-14>` or `send <name>`
+- `capture` / `capture on` / `capture off` — learn a remote ([capturing.md](capturing.md))
 - `wifi reset` / `wifi clear`
 - Bare digit `1`…`14` also works
 

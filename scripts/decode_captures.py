@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Decode labeled capture *.txt files into PWM bitstrings."""
+"""Decode captures/*.txt into PWM bitstrings and guess a shared device ID."""
 
 from __future__ import annotations
 
+import argparse
+import collections
 import re
 from pathlib import Path
 
 CAP_DIR = Path(__file__).resolve().parents[1] / "captures"
-PREFIX = "11010110011010110000"
 
 
 def parse_pulses(text: str) -> list[tuple[int, int]]:
@@ -41,12 +42,63 @@ def decode(pulses: list[tuple[int, int]], short_max: int = 700) -> str:
     return "".join(bits)
 
 
+def longest_common_prefix(strs: list[str]) -> str:
+    if not strs:
+        return ""
+    prefix = strs[0]
+    for s in strs[1:]:
+        while not s.startswith(prefix):
+            prefix = prefix[:-1]
+            if not prefix:
+                return ""
+    return prefix
+
+
 def main() -> None:
-    print(f"Device ID prefix: {PREFIX}\n")
-    for path in sorted(CAP_DIR.glob("*.txt")):
-        bits = decode(parse_pulses(path.read_text()))
-        cmd = bits[len(PREFIX) :] if bits.startswith(PREFIX) else f"? {bits}"
-        print(f"{path.name:28s} {bits}  cmd={cmd}")
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument(
+        "--dir",
+        type=Path,
+        default=CAP_DIR,
+        help="captures directory (default: repo captures/)",
+    )
+    ap.add_argument(
+        "--short-max",
+        type=int,
+        default=700,
+        help="µs threshold: shorter = S, longer = L (default 700)",
+    )
+    ap.add_argument(
+        "--id-bits",
+        type=int,
+        default=20,
+        help="expected device-ID length if LCP is longer (default 20)",
+    )
+    args = ap.parse_args()
+
+    results: list[tuple[str, str]] = []
+    for path in sorted(args.dir.glob("*.txt")):
+        bits = decode(parse_pulses(path.read_text()), short_max=args.short_max)
+        results.append((path.name, bits))
+
+    clean = [b for _, b in results if b and "?" not in b]
+    lcp = longest_common_prefix(clean)
+    device_id = lcp
+    if len(lcp) > args.id_bits:
+        # Prefer fixed ID width when frames share more than ID
+        counts = collections.Counter(b[: args.id_bits] for b in clean)
+        if counts:
+            device_id = counts.most_common(1)[0][0]
+
+    print(f"Files: {len(results)}  clean: {len(clean)}")
+    print(f"Guessed device ID ({len(device_id)} bits): {device_id or '(none)'}")
+    print()
+    for name, bits in results:
+        if bits.startswith(device_id) and device_id:
+            cmd = bits[len(device_id) :]
+            print(f"{name:32s} id+cmd  cmd={cmd}  full={bits}")
+        else:
+            print(f"{name:32s} {bits or '(empty)'}")
 
 
 if __name__ == "__main__":

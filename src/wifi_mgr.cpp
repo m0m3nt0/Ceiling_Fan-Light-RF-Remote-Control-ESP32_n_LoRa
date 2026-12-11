@@ -109,7 +109,7 @@ bool tryStation(const String &ssid, const String &pass) {
 
 }  // namespace
 
-const char *wifiMgrApPassword() { return WIFI_AP_PASS; }
+bool wifiMgrValidHostname(const String &name) { return isValidHostname(name); }
 
 void wifiMgrBegin() {
   g_hostname = loadHostname();

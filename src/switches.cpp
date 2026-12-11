@@ -1,18 +1,20 @@
 #include "switches.h"
 
+#include <Arduino.h>
+
 #include "pins.h"
 #include "tx.h"
 #include "wifi_mgr.h"
 
-// Solo edge: wait SYNC_PAIR_MS; if other doesn't join → TX that switch.
-// Both edges within SYNC_PAIR_MS = one sync pair:
-//   1st → delay SYNC_RF_DELAY_MS, then TX both
-//   2nd → cancel pending RF (on then off → nothing)
-//   3rd → Wi‑Fi reset
+// Solo edge: wait SYNC_PAIR_MS; if the other switch doesn't join → TX that switch.
+// Both edges within SYNC_PAIR_MS = one sync pair (one finger across both rockers works).
+// Each sync pair restarts a SYNC_SETTLE_MS timer; when it expires:
+//   1 pair  → TX fan + light
+//   2 pairs → nothing (on then off)
+// RESET_SYNC_PAIRS-th pair → Wi‑Fi reset immediately.
 constexpr uint32_t DEBOUNCE_MS = 50;
-constexpr uint32_t SYNC_PAIR_MS = 50;
-constexpr uint32_t SYNC_RF_DELAY_MS = 250;
-constexpr uint32_t GESTURE_WINDOW_MS = 6000;
+constexpr uint32_t SYNC_PAIR_MS = 150;
+constexpr uint32_t SYNC_SETTLE_MS = 1000;
 constexpr uint8_t RESET_SYNC_PAIRS = 3;
 
 struct SwitchInput {
@@ -21,7 +23,7 @@ struct SwitchInput {
   bool stable;  // true = open (HIGH)
   bool lastRaw;
   uint32_t lastChangeMs;
-  uint32_t lastEdgeMs;
+  uint32_t lastEdgeMs;  // 0 = no unpaired edge
   bool soloPending;
   uint32_t soloFireMs;
 };
@@ -32,72 +34,45 @@ static SwitchInput g_sw[] = {
 };
 
 static uint8_t g_syncCount = 0;
-static uint32_t g_lastSyncMs = 0;
-static bool g_syncTxPending = false;
-static uint32_t g_syncTxFireMs = 0;
+static uint32_t g_syncSettleMs = 0;
 
-static void cancelSoloPending() {
-  for (auto &s : g_sw) {
-    s.soloPending = false;
-  }
-}
-
-static void expireGestureIfNeeded(uint32_t now) {
-  if (g_syncCount > 0 && (now - g_lastSyncMs) > GESTURE_WINDOW_MS) {
-    g_syncCount = 0;
-    g_syncTxPending = false;
-  }
-}
+// Wraparound-safe "now has reached t".
+static bool reached(uint32_t now, uint32_t t) { return (int32_t)(now - t) >= 0; }
 
 static void onSyncPair(uint32_t now) {
-  expireGestureIfNeeded(now);
-
+  for (auto &s : g_sw) {
+    s.soloPending = false;
+    s.lastEdgeMs = 0;  // consume both edges so neither pairs again
+  }
   g_syncCount++;
-  g_lastSyncMs = now;
-  cancelSoloPending();
+  g_syncSettleMs = now + SYNC_SETTLE_MS;
 
   Serial.print(F("sync pair #"));
   Serial.println(g_syncCount);
 
-  if (g_syncCount == 1) {
-    g_syncTxPending = true;
-    g_syncTxFireMs = now + SYNC_RF_DELAY_MS;
-  } else if (g_syncCount == 2) {
-    g_syncTxPending = false;
-    Serial.println(F("sync pair ×2 — RF cancelled"));
-  } else if (g_syncCount >= RESET_SYNC_PAIRS) {
+  if (g_syncCount >= RESET_SYNC_PAIRS) {
     Serial.println(F("sync pair ×3 — WiFi reset"));
     wifiMgrClearAndReboot();
   }
 }
 
 static void servicePending(uint32_t now) {
-  expireGestureIfNeeded(now);
-
-  if (g_syncTxPending && now >= g_syncTxFireMs) {
-    g_syncTxPending = false;
+  if (g_syncCount > 0 && reached(now, g_syncSettleMs)) {
+    if (g_syncCount == 1) {
+      Serial.println(F("sync pair ×1 settled — TX fan + light"));
+      requestTransmit(g_sw[0].buttonIndex0);
+      requestTransmit(g_sw[1].buttonIndex0);
+    } else {
+      Serial.println(F("sync pair ×2 settled — no RF"));
+    }
     g_syncCount = 0;
-    Serial.println(F("sync pair ×1 settled — TX fan + light"));
-    requestTransmit(g_sw[0].buttonIndex0);
-    requestTransmit(g_sw[1].buttonIndex0);
   }
 
   for (auto &s : g_sw) {
-    if (!s.soloPending || now < s.soloFireMs) {
+    if (!s.soloPending || !reached(now, s.soloFireMs)) {
       continue;
     }
     s.soloPending = false;
-
-    const SwitchInput &other = (&s == &g_sw[0]) ? g_sw[1] : g_sw[0];
-    if (other.lastEdgeMs != 0) {
-      const uint32_t dt = (s.lastEdgeMs > other.lastEdgeMs)
-                              ? (s.lastEdgeMs - other.lastEdgeMs)
-                              : (other.lastEdgeMs - s.lastEdgeMs);
-      if (dt <= SYNC_PAIR_MS) {
-        continue;
-      }
-    }
-
     if (!requestTransmit(s.buttonIndex0)) {
       Serial.println(F("switch TX busy — dropped"));
     }
@@ -116,8 +91,6 @@ void switchesBegin() {
     s.soloFireMs = 0;
   }
   g_syncCount = 0;
-  g_lastSyncMs = 0;
-  g_syncTxPending = false;
 }
 
 void switchesPoll() {
@@ -132,17 +105,14 @@ void switchesPoll() {
     }
     if (raw != s.stable && (now - s.lastChangeMs) >= DEBOUNCE_MS) {
       s.stable = raw;
-      s.lastEdgeMs = now;
+      s.lastEdgeMs = now ? now : 1;
       Serial.print(F("switch GPIO"));
       Serial.print(s.pin);
       Serial.print(F(" -> "));
       Serial.println(raw ? F("OPEN") : F("CLOSED"));
 
       const SwitchInput &other = g_sw[1 - i];
-      const bool synced =
-          other.lastEdgeMs != 0 && (now - other.lastEdgeMs) <= SYNC_PAIR_MS;
-
-      if (synced) {
+      if (other.lastEdgeMs != 0 && (now - other.lastEdgeMs) <= SYNC_PAIR_MS) {
         onSyncPair(now);
       } else {
         s.soloPending = true;

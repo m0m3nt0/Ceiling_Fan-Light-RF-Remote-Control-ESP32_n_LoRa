@@ -1,5 +1,6 @@
 #include <Arduino.h>
 
+#include "capture.h"
 #include "pins.h"
 #include "protocol.h"
 #include "switches.h"
@@ -8,7 +9,7 @@
 #include "wifi_mgr.h"
 
 void printHelp() {
-  Serial.println(F("help | send <1-14|name> | wifi reset | setup via /setup"));
+  Serial.println(F("help | send <1-14|name> | capture [on|off] | wifi reset"));
   Serial.print(F("web: http://"));
   Serial.print(wifiMgrHostname());
   Serial.println(F(".local  (SoftAP IP http://192.168.4.1)"));
@@ -28,6 +29,14 @@ void handleSerialLine(String line) {
   }
   if (line == "help" || line == "list" || line == "?") {
     printHelp();
+    return;
+  }
+  if (line == "capture" || line == "capture on") {
+    captureSetEnabled(true);
+    return;
+  }
+  if (line == "capture off") {
+    captureSetEnabled(false);
     return;
   }
   if (line == "wifi reset" || line == "wifi clear") {
@@ -51,6 +60,10 @@ void handleSerialLine(String line) {
     if (digits) {
       int n = arg.toInt();
       if (n >= 1 && n <= (int)REMOTE_COMMAND_COUNT) {
+        if (captureEnabled()) {
+          Serial.println(F("exit capture first (capture off)"));
+          return;
+        }
         if (!requestTransmit((uint8_t)(n - 1))) {
           Serial.println(F("TX busy"));
         }
@@ -59,6 +72,10 @@ void handleSerialLine(String line) {
     }
     for (size_t i = 0; i < REMOTE_COMMAND_COUNT; i++) {
       if (arg == REMOTE_COMMANDS[i].name) {
+        if (captureEnabled()) {
+          Serial.println(F("exit capture first (capture off)"));
+          return;
+        }
         if (!requestTransmit((uint8_t)i)) {
           Serial.println(F("TX busy"));
         }
@@ -71,6 +88,10 @@ void handleSerialLine(String line) {
   if (line.length() && isDigit(line[0])) {
     int n = line.toInt();
     if (n >= 1 && n <= (int)REMOTE_COMMAND_COUNT) {
+      if (captureEnabled()) {
+        Serial.println(F("exit capture first (capture off)"));
+        return;
+      }
       if (!requestTransmit((uint8_t)(n - 1))) {
         Serial.println(F("TX busy"));
       }
@@ -113,6 +134,11 @@ void loop() {
         serialBuf = "";
       }
     }
+  }
+
+  if (captureEnabled()) {
+    capturePoll();
+    return;
   }
 
   switchesPoll();

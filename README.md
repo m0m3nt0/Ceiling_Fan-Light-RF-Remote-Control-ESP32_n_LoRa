@@ -9,10 +9,11 @@ Control via **phone web UI** (home Wi‑Fi or SoftAP), **wall switches**, or **U
 | Doc | Contents |
 |-----|----------|
 | [docs/user-guide.md](docs/user-guide.md) | Setup, web UI, switches, Wi‑Fi reset, troubleshooting |
+| [docs/capturing.md](docs/capturing.md) | **Learn a new remote** — Serial capture, decode, regenerate pulses |
 | [docs/pinout.md](docs/pinout.md) | Wiring, **DIO2 solder mod**, wall switches |
 | [docs/firmware.md](docs/firmware.md) | Architecture, NVS, HTTP API, switch state machine |
-| [docs/protocol.md](docs/protocol.md) | RF encoding, 14 button frames, `dio2raw` TX |
-| [captures/INDEX.md](captures/INDEX.md) | Labeled OEM capture files |
+| [docs/protocol.md](docs/protocol.md) | RF encoding, 14 button frames (example remote), `dio2raw` TX |
+| [captures/INDEX.md](captures/INDEX.md) | Example OEM captures (replace for your remote) |
 
 ## Hardware (summary)
 
@@ -60,7 +61,7 @@ Full walkthrough: [docs/user-guide.md](docs/user-guide.md).
 ### Wall switches (short)
 
 - One switch → RF toggle for fan or light  
-- Both within ~50 ms = sync pair: (1) delay 250 ms then TX both, (2) cancel, (3) Wi‑Fi → SoftAP  
+- Both within ~150 ms (one finger across both works) = sync pair. Pairs up to 1 s apart chain: 1 → TX both, 2 → nothing, 3 → Wi‑Fi → SoftAP  
 
 ### Forget home Wi‑Fi
 
@@ -68,7 +69,9 @@ Wall **3× sync pairs**, or Settings → **Forget Wi‑Fi**, or Serial `wifi res
 
 ## Serial
 
-115200 baud: `help` · `send 1`…`14` · `send light_on_off` · `wifi reset`
+115200 baud: `help` · `send 1`…`14` · `send light_on_off` · `capture` / `capture off` · `wifi reset`
+
+To clone a **different** remote: [docs/capturing.md](docs/capturing.md) (`capture` → save dumps → `decode_captures.py` / `gen_raw_pulses.py`).
 
 ## Project layout
 
@@ -85,10 +88,12 @@ src/tx.cpp               RadioLib dio2raw
 src/wifi_mgr.cpp         Wi‑Fi manager
 src/web_ui.cpp           Mobile UI + API
 src/switches.cpp         Debounce + sync pairs
-captures/                OEM captures
+captures/                Example OEM captures (yours may differ)
 scripts/decode_captures.py
+scripts/gen_raw_pulses.py
 docs/                    Full documentation
 ```
+
 
 ## Defaults
 

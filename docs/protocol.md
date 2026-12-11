@@ -1,6 +1,9 @@
-# OEM remote protocol
+# OEM remote protocol (example)
 
-Decoded from labeled captures in [`captures/`](../captures/). Button map: [`captures/INDEX.md`](../captures/INDEX.md).
+Decoded from the **sample** captures in [`captures/`](../captures/) for one specific fan/light remote.  
+Your remote will differ — see [capturing.md](capturing.md) to learn a new one.
+
+Button map: [`captures/INDEX.md`](../captures/INDEX.md).
 
 ## Physical layer
 
@@ -48,16 +51,15 @@ Device ID (this remote): `11010110011010110000`
 
 Fan on/off and light on/off are **toggles** on the receiver (same RF frame flips state).
 
-## Capture → decode (lab / original bring-up)
+## Capture → decode
 
-Historical RSSI-envelope capture path (not used in the production loop anymore):
+Use Serial **`capture`** mode (RSSI envelope), then:
 
-1. SX1278 continuous OOK RX, sample RSSI  
-2. Above threshold → record pulse widths  
-3. Dump `+mark -space` µs → `captures/*.txt`  
-4. `scripts/decode_captures.py` → 29-bit frames  
+1. Save dumps under `captures/`  
+2. `python3 scripts/decode_captures.py` → device ID + commands  
+3. `python3 scripts/gen_raw_pulses.py` → [`include/raw_pulses.h`](../include/raw_pulses.h)  
 
-Production TX uses baked-in raw timings: [`include/raw_pulses.h`](../include/raw_pulses.h) (`RAW_BY_BUTTON[]`).
+Full guide: [capturing.md](capturing.md).
 
 ## TX method (production)
 

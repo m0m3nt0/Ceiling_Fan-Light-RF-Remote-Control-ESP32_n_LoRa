@@ -114,7 +114,7 @@ Not required: DIO1, DIO3–DIO5.
 6. Copy `include/secrets.h.example` → `include/secrets.h` (set SoftAP password). Flash; SoftAP = hostname (default `FanLight`) → `http://192.168.4.1`.  
 7. Settings → home Wi‑Fi (+ optional hostname) → reboot → `http://&lt;hostname&gt;.local`.  
 8. Test web UI / wall switch — receiver should beep / actuate.  
-9. Wall Wi‑Fi reset: flip **both** together **3×** (sync pairs).  
+9. Wall Wi‑Fi reset: flip **both** together **3×**, less than 1 s apart (sync pairs).  
 
 ---
 

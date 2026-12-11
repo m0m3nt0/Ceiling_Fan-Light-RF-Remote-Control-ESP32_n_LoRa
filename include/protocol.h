@@ -2,9 +2,7 @@
 
 #include <Arduino.h>
 
-// PWM OOK timings (µs) — matched to captures (~400 / ~1120)
-constexpr uint16_t TE_SHORT_US = 400;
-constexpr uint16_t TE_LONG_US = 1200;
+// Gap between repeats (µs); pulse timings come from raw_pulses.h captures.
 constexpr uint16_t TE_GAP_US = 6000;
 constexpr uint8_t TX_REPEATS = 15;
 

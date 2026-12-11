@@ -287,7 +287,7 @@ input {
       <h3>Device &amp; Wi‑Fi</h3>
       <form id="wifi-form">
         <label for="hostname">Hostname</label>
-        <input id="hostname" name="hostname" required maxlength="31" pattern="[A-Za-z][A-Za-z0-9\\-]{0,30}" placeholder="FanLight"/>
+        <input id="hostname" name="hostname" required maxlength="31" pattern="[A-Za-z][A-Za-z0-9-]{0,30}" placeholder="FanLight"/>
         <p class="hint" style="margin:0.35rem 0 0">Used as SoftAP name and <b>http://&lt;name&gt;.local</b> on home Wi‑Fi. Letters, numbers, hyphen.</p>
         <label for="ssid">Home network (SSID)</label>
         <input id="ssid" name="ssid" autocomplete="username" maxlength="32" placeholder="optional if only changing hostname"/>
@@ -299,7 +299,7 @@ input {
         </div>
       </form>
       <div id="settings-msg"></div>
-      <p class="hint">Wall reset: flip <b>both</b> switches together <b>3×</b> (each time within ~50ms). SoftAP password is set in firmware (<code>secrets.h</code>).</p>
+      <p class="hint">Wall reset: flip <b>both</b> switches together <b>3×</b>, less than 1&nbsp;s apart (one finger across both is fine). SoftAP password is set in firmware (<code>secrets.h</code>).</p>
     </div>
   </div>
 </aside>
@@ -428,7 +428,67 @@ const char SETUP_HTML[] PROGMEM = R"HTML(
 </html>
 )HTML";
 
+// Reboot-causing work runs from the loop, after the HTTP reply has gone out.
+enum class Pending : uint8_t { None, Save, Reset };
+volatile Pending g_pending = Pending::None;
+String g_pendSsid, g_pendPass, g_pendHost;
+uint32_t g_pendAtMs = 0;
+constexpr uint32_t REBOOT_AFTER_MS = 500;
+
+String jsonEscape(const String &in) {
+  String out;
+  out.reserve(in.length() + 2);
+  for (size_t i = 0; i < in.length(); i++) {
+    const char c = in[i];
+    if (c == '"' || c == '\\') {
+      out += '\\';
+      out += c;
+    } else if ((uint8_t)c < 0x20) {
+      char buf[7];
+      snprintf(buf, sizeof(buf), "\\u%04x", (unsigned)(uint8_t)c);
+      out += buf;
+    } else {
+      out += c;
+    }
+  }
+  return out;
+}
+
+String stripPort(String h) {
+  const int colon = h.indexOf(':');
+  if (colon >= 0) {
+    h = h.substring(0, colon);
+  }
+  h.toLowerCase();
+  return h;
+}
+
+// Blocks DNS rebinding (Host must be this device) and CSRF (cross-site Origin).
+bool requestAllowed(AsyncWebServerRequest *request) {
+  const String host = stripPort(request->host());
+  String name = wifiMgrHostname();
+  name.toLowerCase();
+  if (host != wifiMgrIp() && host != name && host != name + ".local") {
+    request->send(403, "application/json", "{\"ok\":false,\"error\":\"bad host\"}");
+    return false;
+  }
+  if (request->method() == HTTP_POST && request->hasHeader("Origin")) {
+    String origin = request->getHeader("Origin")->value();
+    origin.toLowerCase();
+    String expect = "http://" + request->host();
+    expect.toLowerCase();
+    if (origin != expect) {
+      request->send(403, "application/json", "{\"ok\":false,\"error\":\"bad origin\"}");
+      return false;
+    }
+  }
+  return true;
+}
+
 void handleSend(AsyncWebServerRequest *request) {
+  if (!requestAllowed(request)) {
+    return;
+  }
   if (!request->hasParam("id", true)) {
     request->send(400, "application/json", "{\"ok\":false,\"error\":\"missing id\"}");
     return;
@@ -452,6 +512,9 @@ void handleSend(AsyncWebServerRequest *request) {
 }
 
 void handleStatus(AsyncWebServerRequest *request) {
+  if (!requestAllowed(request)) {
+    return;
+  }
   String body = "{\"fan_closed\":";
   body += switchFanClosed() ? "true" : "false";
   body += ",\"light_closed\":";
@@ -464,12 +527,12 @@ void handleStatus(AsyncWebServerRequest *request) {
   body += wifiMgrHostname();
   body += "\",\"ssid\":\"";
   if (wifiMgrMode() == WifiMode::Station) {
-    body += WiFi.SSID();
+    body += jsonEscape(WiFi.SSID());
   } else {
     body += wifiMgrHostname();
   }
   body += "\",\"configured_ssid\":\"";
-  body += wifiMgrConfiguredSsid();
+  body += jsonEscape(wifiMgrConfiguredSsid());
   body += "\",\"has_credentials\":";
   body += wifiMgrHasCredentials() ? "true" : "false";
   body += "}";
@@ -477,24 +540,50 @@ void handleStatus(AsyncWebServerRequest *request) {
 }
 
 void handleWifiSave(AsyncWebServerRequest *request) {
-  const String hostname =
+  if (!requestAllowed(request)) {
+    return;
+  }
+  String hostname =
       request->hasParam("hostname", true) ? request->getParam("hostname", true)->value()
                                           : wifiMgrHostname();
-  const String ssid =
+  String ssid =
       request->hasParam("ssid", true) ? request->getParam("ssid", true)->value() : "";
   const String pass =
       request->hasParam("pass", true) ? request->getParam("pass", true)->value() : "";
-  request->send(200, "application/json", "{\"ok\":true,\"rebooting\":true}");
-  delay(200);
-  if (!wifiMgrSaveConfig(ssid, pass, hostname)) {
-    Serial.println(F("wifi save failed (invalid hostname/config)"));
+  hostname.trim();
+  ssid.trim();
+  const char *err = nullptr;
+  if (!wifiMgrValidHostname(hostname)) {
+    err = "invalid hostname";
+  } else if (ssid.length() > 32) {
+    err = "SSID too long";
+  } else if (pass.length() > 64) {
+    err = "password too long";
+  } else if (g_pending != Pending::None) {
+    err = "already rebooting";
   }
+  if (err) {
+    String body = "{\"ok\":false,\"error\":\"";
+    body += err;
+    body += "\"}";
+    request->send(400, "application/json", body);
+    return;
+  }
+  g_pendSsid = ssid;
+  g_pendPass = pass;
+  g_pendHost = hostname;
+  g_pendAtMs = millis();
+  g_pending = Pending::Save;
+  request->send(200, "application/json", "{\"ok\":true,\"rebooting\":true}");
 }
 
 void handleWifiReset(AsyncWebServerRequest *request) {
+  if (!requestAllowed(request)) {
+    return;
+  }
+  g_pendAtMs = millis();
+  g_pending = Pending::Reset;
   request->send(200, "application/json", "{\"ok\":true,\"rebooting\":true}");
-  delay(200);
-  wifiMgrClearAndReboot();
 }
 
 }  // namespace
@@ -519,4 +608,15 @@ void webUiBegin() {
   Serial.println(F("HTTP server on :80"));
 }
 
-void webUiLoop() {}
+void webUiLoop() {
+  const Pending p = g_pending;
+  if (p == Pending::None || millis() - g_pendAtMs < REBOOT_AFTER_MS) {
+    return;
+  }
+  if (p == Pending::Reset) {
+    wifiMgrClearAndReboot();
+  } else if (!wifiMgrSaveConfig(g_pendSsid, g_pendPass, g_pendHost)) {
+    Serial.println(F("wifi save failed"));
+    g_pending = Pending::None;
+  }
+}

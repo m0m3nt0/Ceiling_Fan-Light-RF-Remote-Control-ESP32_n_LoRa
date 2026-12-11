@@ -8,7 +8,10 @@
 bool radioBegin();
 void radioIdle();
 bool transmitButton(uint8_t index0);
-bool txBusy();
+
+// OOK RX helpers for Serial "capture" mode (RSSI envelope).
+bool radioStartCaptureRx();
+int16_t radioRssiDbm();
 
 // Non-blocking queue (web / switches set; loop drains).
 bool requestTransmit(uint8_t index0);

@@ -79,17 +79,19 @@ If home Wi‑Fi fails, the device stays in SoftAP so you can fix credentials.
 
 ### Solo press
 
-Change **one** switch → after ~50 ms (to check for a sync partner) → send that RF toggle.
+Change **one** switch → after ~150 ms (to check for a sync partner) → send that RF toggle.
 
 ### Sync pairs (both nearly together)
 
-Both switches change within **~50 ms** of each other = one **sync pair**:
+Both switches change within **~150 ms** of each other = one **sync pair**. The switches sit side by side, so one finger sweeping across both counts.
 
-| Sync # | Result |
-|--------|--------|
-| 1st | Wait **250 ms**, then send **fan + light** RF |
-| 2nd (within ~6 s) | **Cancel** pending RF (on then off → nothing) |
-| 3rd (within ~6 s) | **Wi‑Fi reset** → SoftAP |
+Each pair starts a **1 s** wait for another pair. When 1 s passes with no new pair:
+
+| Pairs in a row | Result |
+|----------------|--------|
+| 1 | Send **fan + light** RF (≈1 s after the flip) |
+| 2 | Nothing (on then off) |
+| 3 | **Wi‑Fi reset** → SoftAP (immediately on the 3rd) |
 
 Turning fan, then light a second later, is **not** a sync pair — both commands send normally.
 
@@ -97,7 +99,7 @@ Turning fan, then light a second later, is **not** a sync pair — both commands
 
 ## Forget home Wi‑Fi (device in the wall)
 
-1. **Wall:** flip **both** switches together **3 times** (sync pairs) within ~6 s  
+1. **Wall:** flip **both** switches together **3 times**, less than 1 s between flips  
 2. **Web:** Settings → **Forget Wi‑Fi**  
 3. **Serial:** `wifi reset`
 
@@ -122,9 +124,11 @@ Give each a different **hostname** in Settings (e.g. `FanLight-Bed`, `FanLight-L
 | `help` | List buttons |
 | `send 1` … `send 14` | Queue RF (`dio2raw`) |
 | `send light_on_off` | Same by name |
+| `capture` / `capture off` | Learn OEM remote pulses ([capturing.md](capturing.md)) |
 | `wifi reset` | Clear home Wi‑Fi → SoftAP |
 
-Button numbers: see [protocol.md](protocol.md) or [captures/INDEX.md](../captures/INDEX.md).
+Button numbers (example remote): [protocol.md](protocol.md) / [captures/INDEX.md](../captures/INDEX.md).  
+Different remote? Follow [capturing.md](capturing.md).
 
 ---
 

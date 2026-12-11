@@ -4,6 +4,7 @@
 .vscode/launch.json
 .vscode/ipch
 .DS_Store
+RF-Fan-n-Light-Controller.code-workspace
 
 # Local SoftAP password — keep out of GitHub (see secrets.h.example)
 include/secrets.h
