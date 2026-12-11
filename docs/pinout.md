@@ -60,6 +60,8 @@ After the mod, firmware TX style **`dio2raw`** replays exact captured pulse timi
 
 ## Full wiring table
 
+![Wiring: ESP32 to Ra-01 (SPI, reset, DIO0, DIO2 fly-wire) and wall switches to GND](images/wiring.svg)
+
 | Ra-01 pin | Name  | ESP32 GPIO | Notes |
 |-----------|-------|------------|-------|
 | 3         | 3.3V  | 3V3        | Shared 3.3 V rail; keep wires short |
@@ -81,9 +83,10 @@ Not required: DIO1, DIO3–DIO5.
 
 | Role | ESP32 GPIO | Wiring |
 |------|------------|--------|
-| Fan on/off | **GPIO32** | One side → GPIO32, other → **GND** |
-| Light on/off | **GPIO33** | One side → GPIO33, other → **GND** |
+| Fan on/off | **GPIO32** | One side → GPIO32, other → **ESP32 GND** |
+| Light on/off | **GPIO33** | One side → GPIO33, other → **ESP32 GND** |
 
+- Return the switch common to an **ESP32 GND pin** (same ground as the board), not a separate supply ground — the pull-ups read LOW against the ESP32 ground.
 - Plain mechanical switch, relay contact, or open-collector to GND (no external voltage into the pin).
 - Closed = LOW, open = HIGH (`INPUT_PULLUP`).
 - OEM frames are **toggles** — ESP does not know absolute fixture on/off.
@@ -113,7 +116,7 @@ Not required: DIO1, DIO3–DIO5.
 1. Wire power and GND; confirm 3.3 V at the module.  
 2. Wire SPI (NSS, MOSI, MISO, SCK) + RESET. DIO0 optional.  
 3. **Solder DIO2 (module pin 7) → GPIO27.**  
-4. Wire fan/light switches to GPIO32 / GPIO33 → GND (optional).  
+4. Wire fan/light switches to GPIO32 / GPIO33, common side → an ESP32 GND pin (optional).  
 5. Attach antenna.  
 6. Copy `include/secrets.h.example` → `include/secrets.h` (set SoftAP password). Flash; SoftAP = hostname (default `FanLight`) → `http://192.168.4.1`.  
 7. Settings → home Wi‑Fi (+ optional hostname) → reboot → `http://&lt;hostname&gt;.local`.  

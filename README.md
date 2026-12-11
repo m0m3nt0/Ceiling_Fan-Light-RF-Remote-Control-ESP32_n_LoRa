@@ -35,6 +35,8 @@ Full steps: [docs/pinout.md](docs/pinout.md#hardware-modification-solder-dio2).
 
 ### Pins
 
+![Wiring diagram](docs/images/wiring.svg)
+
 | Signal | GPIO | Notes |
 |--------|------|-------|
 | SCK | 18 | |
