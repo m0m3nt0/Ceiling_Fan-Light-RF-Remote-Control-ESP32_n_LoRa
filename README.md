@@ -1,10 +1,41 @@
 # RF Fan & Light Controller
 
-ESP32 + Ai-Thinker **Ra-01 V4.0 (SX1278, 433 MHz)** — capture and replay an OEM ceiling fan/light remote over **OOK**.
+A normal-looking wall switch for an RF-remote ceiling fan with light.
 
-The SX1278 natively supports OOK (as well as LoRa). The fan/light link is OOK: the transmitter turns the RF carrier on and off to encode bits. See [docs/protocol.md](docs/protocol.md) and the diagram there.
+**Why:** RF ceiling fans are meant to be run from their remote. If you wire a regular wall switch into the fan's mains supply, switching it off kills the receiver and the remote stops working. Leave it on, and the switch on the wall does nothing useful. This project lets you have both.
 
-Control via **phone web UI** (home Wi‑Fi or SoftAP), **wall switches**, or **USB Serial**.
+The wall switch is **not** wired to mains. It's a low-voltage contact read by an **ESP32**, which sends the same 433 MHz command the OEM remote sends, through a **Ra-01 (SX1278)** module. The fan stays permanently powered, so:
+
+- Flipping the wall switch feels natural: it toggles the fan or light.
+- The **original remote keeps working**, because the fan is never cut off.
+- A phone web UI and USB Serial are extra controls.
+
+```mermaid
+flowchart LR
+  W[Wall switch] -->|dry contact| E[ESP32]
+  P[Phone] -->|Wi‑Fi| E
+  E -->|SPI| R[Ra-01 SX1278]
+  R -. 433 MHz .-> F[Ceiling fan + light]
+  O[Original remote] -. 433 MHz .-> F
+```
+
+The Ra-01 is a LoRa module, but here it uses its **OOK** mode (carrier on/off), which is what the remote speaks. Each switch flip sends a **toggle**, like a remote button, so the switch position doesn't show whether the fan is on. See [docs/protocol.md](docs/protocol.md).
+
+### Features
+
+- **Two wall switches:** one for the fan, one for the light. Flip both together to toggle both. Flip both 3× to reset Wi‑Fi.
+- **Phone web UI:** fan on/off, 6 speeds, timers (1/2/4/8 h), breeze, direction, light.
+- **Learn your own remote:** Serial capture mode plus scripts that regenerate the pulse data ([docs/capturing.md](docs/capturing.md)).
+- **Wi‑Fi setup** from the phone (SoftAP first, then home network, `http://<name>.local`).
+
+### What you need
+
+- ESP32 DevKit + Ai-Thinker Ra-01 (SX1278, 433 MHz) with antenna. One small solder mod: DIO2 → GPIO27 ([docs/pinout.md](docs/pinout.md)).
+- One or two plain on/off switches (low voltage, wired to ESP32 GPIO + GND).
+- A 5 V USB supply for the ESP32.
+- An RF-remote fan whose remote uses 433 MHz OOK. The included captures are for one example remote; yours will need capturing.
+
+> Keep the switch and ESP32 wiring fully separate from mains. Any work on the fan's mains supply should be done by a qualified person.
 
 ## Documentation
 
@@ -87,11 +118,14 @@ include/tx.h             TX queue
 include/wifi_mgr.h       SoftAP / STA / mDNS / NVS
 include/web_ui.h         HTTP server
 include/switches.h       Wall inputs
+include/capture.h        Capture mode
 src/main.cpp             Serial + loop
 src/tx.cpp               RadioLib dio2raw
 src/wifi_mgr.cpp         Wi‑Fi manager
 src/web_ui.cpp           Mobile UI + API
 src/switches.cpp         Debounce + sync pairs
+src/capture.cpp          Serial capture (learn a remote)
+test/                    Host tests (switch logic, pulse generator)
 captures/                Example OEM captures (yours may differ)
 scripts/decode_captures.py
 scripts/gen_raw_pulses.py
