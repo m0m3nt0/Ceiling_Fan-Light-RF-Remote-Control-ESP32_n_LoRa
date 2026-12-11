@@ -82,7 +82,7 @@ Update [`include/protocol.h`](../include/protocol.h):
 - `DEVICE_ID[]` = guessed ID  
 - `REMOTE_COMMANDS[]` = names + 9-bit (or N-bit) commands in **the same order** as your capture files  
 
-Timings in `protocol.h` (`TE_SHORT_US`, `TE_LONG_US`, `TE_GAP_US`, `TX_REPEATS`) are secondary for `dio2raw` (raw pulses dominate) but keep them aligned with what you measured.
+`protocol.h` keeps only `TE_GAP_US` (gap between repeats) and `TX_REPEATS`; pulse timings come from the raw captures. Keep the gap close to what you measured between repeats.
 
 ### 4. Generate `raw_pulses.h`
 
@@ -92,6 +92,27 @@ python3 scripts/gen_raw_pulses.py
 
 Rewrites [`include/raw_pulses.h`](../include/raw_pulses.h) from every `captures/*.txt`.  
 `RAW_BY_BUTTON[]` order = sorted filenames — keep `01_`, `02_`, … prefixes.
+
+#### Which take is used
+
+A file can hold several takes (one `+/-` line each). The script picks one per file:
+
+| `--pick` | Rule | When to use |
+|----------|------|-------------|
+| `typical` (default) | Take whose pulse count is closest to the **most common count across all files** (59 for the example remote). Ties → first take in the file. | Normal use: rejects noisy takes with extra or merged pulses. |
+| `longest` | Take with the most pulses (the original method). | If `typical` picks the wrong take, e.g. when most files are truncated the same way. |
+
+- `--target-pulses N` overrides the "most common count" target for `typical`.
+- The script prints the target and flags any file whose chosen take is `(!= target)`. Check those files.
+- To go back to the original behaviour permanently, change the `--pick` default in [`scripts/gen_raw_pulses.py`](../scripts/gen_raw_pulses.py) to `longest`.
+- With the example captures (one 59-pulse take per file) both methods produce identical pulse data.
+
+#### Errors (nothing is written)
+
+- **File with no take ≥ `--min-pulses` (20)**: the script stops and names the file. It used to skip the file, which shifted every later button by one slot in `RAW_BY_BUTTON[]`, so buttons sent the wrong command. Re-capture the button, or delete the file **and** its `REMOTE_COMMANDS` entry.
+- **Pulse longer than 32767 µs**: doesn't fit `int16_t` (stuck-on noise). Re-capture that button.
+
+Self-check: `python3 test/gen_raw_pulses_test.py`
 
 Confirm:
 
@@ -150,6 +171,8 @@ Example (truncated): see [`captures/01_fan_on_off.txt`](../captures/01_fan_on_of
 ```bash
 python3 scripts/decode_captures.py --dir captures --short-max 700
 python3 scripts/gen_raw_pulses.py --dir captures --out include/raw_pulses.h
+python3 scripts/gen_raw_pulses.py --pick longest          # original take selection
+python3 scripts/gen_raw_pulses.py --target-pulses 59      # force target count
 ```
 
 ---

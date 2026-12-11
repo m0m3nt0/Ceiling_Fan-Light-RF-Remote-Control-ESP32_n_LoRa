@@ -2,12 +2,18 @@
 """Generate include/raw_pulses.h from captures/*.txt for dio2raw TX.
 
 Expects files named like: 01_fan_on_off.txt, 08_light_on_off.txt
-Picks the first pulse line with the most tokens (prefer ~59 for this OEM family).
+Each file may hold several takes (one +/- line each). Line selection (--pick):
+  typical (default): the take whose pulse count is closest to the most common
+                     count across all files (or --target-pulses); ties -> first.
+  longest:           the take with the most pulses (original behaviour).
+A file without a usable take is an error: RAW_BY_BUTTON[] is indexed by
+position, so skipping one file would shift every later button.
 """
 
 from __future__ import annotations
 
 import argparse
+import collections
 import re
 from pathlib import Path
 
@@ -16,13 +22,24 @@ CAP_DIR = ROOT / "captures"
 OUT_PATH = ROOT / "include" / "raw_pulses.h"
 
 
-def best_pulse_line(text: str) -> list[int]:
-    best: list[int] = []
+INT16_MAX = 32767
+
+
+def pulse_lines(text: str) -> list[list[int]]:
+    out = []
     for ln in text.splitlines():
         toks = re.findall(r"[+-]\d+", ln)
-        if len(toks) > len(best):
-            best = [int(t) for t in toks]
-    return best
+        if toks:
+            out.append([int(t) for t in toks])
+    return out
+
+
+def pick_line(takes: list[list[int]], method: str, target: int) -> list[int]:
+    if not takes:
+        return []
+    if method == "longest":
+        return max(takes, key=len)  # max() keeps the first on ties
+    return min(takes, key=lambda t: abs(len(t) - target))
 
 
 def c_ident(stem: str) -> str:
@@ -55,7 +72,13 @@ def main() -> None:
         "--min-pulses",
         type=int,
         default=20,
-        help="skip files with fewer pulses than this",
+        help="takes shorter than this are ignored; a file with none is an error",
+    )
+    ap.add_argument("--pick", choices=["typical", "longest"], default="typical")
+    ap.add_argument(
+        "--target-pulses",
+        type=int,
+        help="pulse count to aim for with --pick typical (default: most common)",
     )
     args = ap.parse_args()
 
@@ -63,18 +86,34 @@ def main() -> None:
     if not files:
         raise SystemExit(f"No .txt captures in {args.dir}")
 
+    takes_by_file = {
+        p: [t for t in pulse_lines(p.read_text()) if len(t) >= args.min_pulses]
+        for p in files
+    }
+    empty = [p.name for p, takes in takes_by_file.items() if not takes]
+    if empty:
+        raise SystemExit(
+            f"No take with >= {args.min_pulses} pulses in: {', '.join(empty)} "
+            "(re-capture, or remove the file AND its REMOTE_COMMANDS entry)"
+        )
+
+    counts = collections.Counter(len(t) for takes in takes_by_file.values() for t in takes)
+    target = args.target_pulses or counts.most_common(1)[0][0]
+    if args.pick == "typical":
+        print(f"pick=typical  target pulses={target}")
+
     entries: list[tuple[str, str, list[int]]] = []
-    for path in files:
-        pulses = best_pulse_line(path.read_text())
-        if len(pulses) < args.min_pulses:
-            print(f"skip {path.name}: only {len(pulses)} pulses")
-            continue
+    for path, takes in takes_by_file.items():
+        pulses = pick_line(takes, args.pick, target)
+        too_big = [v for v in pulses if abs(v) > INT16_MAX]
+        if too_big:
+            raise SystemExit(
+                f"{path.name}: pulse {too_big[0]} us exceeds int16_t; re-capture this button"
+            )
         ident = c_ident(path.stem)
         entries.append((path.name, ident, pulses))
-        print(f"{path.name:32s} -> RAW_{ident}  pulses={len(pulses)}")
-
-    if not entries:
-        raise SystemExit("No usable captures")
+        note = "" if args.pick != "typical" or len(pulses) == target else "  (!= target)"
+        print(f"{path.name:32s} -> RAW_{ident}  pulses={len(pulses)}{note}")
 
     parts = [
         "#pragma once",
