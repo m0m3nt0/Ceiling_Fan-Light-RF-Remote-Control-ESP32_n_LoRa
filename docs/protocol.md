@@ -5,6 +5,18 @@ Your remote will differ — see [capturing.md](capturing.md) to learn a new one.
 
 Button map: [`captures/INDEX.md`](../captures/INDEX.md).
 
+## Why OOK (and why SX1278)
+
+The **SX1276 / SX1278** (used on the Ai-Thinker Ra-01) natively support **OOK** modulation in addition to LoRa (Semtech datasheet). This project uses that OOK path — not LoRa — because the ceiling fan/light OEM link is classic 433 MHz OOK/ASK.
+
+### How OOK transmission works
+
+The transmitter switches the RF carrier **on and off** for different periods of time to represent data (marks = carrier on, spaces = carrier off).
+
+![OOK: digital bits vs 433.92 MHz RF carrier](images/ook.svg)
+
+In this remote’s encoding, bit values are carried by **pulse width** (PWM): a long mark + short space vs a short mark + long space (see table below). Firmware TX (`dio2raw`) replays the captured on/off timings on **DIO2** while the SX1278 holds a continuous OOK carrier.
+
 ## Physical layer
 
 | Parameter | Value |

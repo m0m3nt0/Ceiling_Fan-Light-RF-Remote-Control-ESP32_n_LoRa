@@ -1,6 +1,8 @@
 # RF Fan & Light Controller
 
-ESP32 + Ai-Thinker **Ra-01 V4.0 (SX1278, 433 MHz)** — capture and replay an OEM ceiling fan/light remote over OOK.
+ESP32 + Ai-Thinker **Ra-01 V4.0 (SX1278, 433 MHz)** — capture and replay an OEM ceiling fan/light remote over **OOK**.
+
+The SX1278 natively supports OOK (as well as LoRa). The fan/light link is OOK: the transmitter turns the RF carrier on and off to encode bits. See [docs/protocol.md](docs/protocol.md) and the diagram there.
 
 Control via **phone web UI** (home Wi‑Fi or SoftAP), **wall switches**, or **USB Serial**.
 
