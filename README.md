@@ -1,3 +1,5 @@
+
+
 # RF Fan & Light Controller
 
 A normal-looking wall switch for an RF-remote ceiling fan with light.
@@ -23,9 +25,8 @@ The Ra-01 is a LoRa module, but here it uses its **OOK** mode (carrier on/off), 
 
 ### Demo
 
-<!-- VIDEO: on github.com, drag docs/media/RF-Demo.mp4 into the editor and put the
-     https://github.com/user-attachments/assets/... URL it inserts on the line below. -->
-VIDEO_URL_HERE
+https://github.com/user-attachments/assets/e81eef45-ef2a-4168-8b1d-661910311594
+
 
 ▶ [Download the demo (MP4, 21 s, with sound)](docs/media/RF-Demo.mp4)
 
