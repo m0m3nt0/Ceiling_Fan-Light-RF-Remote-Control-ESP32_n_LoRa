@@ -21,6 +21,14 @@ flowchart LR
 
 The Ra-01 is a LoRa module, but here it uses its **OOK** mode (carrier on/off), which is what the remote speaks. Each switch flip sends a **toggle**, like a remote button, so the switch position doesn't show whether the fan is on. See [docs/protocol.md](docs/protocol.md).
 
+### Demo
+
+<!-- VIDEO: on github.com, drag docs/media/RF-Demo.mp4 into the editor and put the
+     https://github.com/user-attachments/assets/... URL it inserts on the line below. -->
+VIDEO_URL_HERE
+
+▶ [Download the demo (MP4, 21 s, with sound)](docs/media/RF-Demo.mp4)
+
 ### Features
 
 - **Two wall switches:** one for the fan, one for the light. Flip both together to toggle both. Flip both 3× to reset Wi‑Fi.
