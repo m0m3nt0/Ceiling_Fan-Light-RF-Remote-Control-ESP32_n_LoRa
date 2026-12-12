@@ -151,3 +151,7 @@ docs/                    Full documentation
 | SoftAP IP | `192.168.4.1` |
 | Home URL | `http://&lt;hostname&gt;.local` |
 | RF TX | `dio2raw` @ 433.92 MHz |
+
+## License
+
+[MIT](LICENSE). Libraries fetched by PlatformIO keep their own licenses (RadioLib: MIT; AsyncTCP, ESPAsyncWebServer: LGPL-3.0).
