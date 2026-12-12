@@ -51,5 +51,13 @@ int main() {
   reset(); flip(PIN_SW_FAN); run(1000); flip(PIN_SW_LIGHT); run(400);
   assert((g_tx == std::vector<int>({0, 7})) && g_resets == 0);
 
+  // Contact chatter 200ms after the flip (after solo TX fired) → still one TX.
+  reset(); flip(PIN_SW_FAN); run(200); flip(PIN_SW_FAN); run(60); flip(PIN_SW_FAN); run(1000);
+  assert(g_tx == std::vector<int>({0}));
+
+  // Real quick on/off (250ms) → both sent, second just delayed.
+  reset(); flip(PIN_SW_FAN); run(250); flip(PIN_SW_FAN); run(1000);
+  assert(g_tx == std::vector<int>({0, 0}));
+
   puts("switches: all ok");
 }

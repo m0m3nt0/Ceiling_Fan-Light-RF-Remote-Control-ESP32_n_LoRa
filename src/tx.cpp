@@ -133,12 +133,17 @@ bool transmitButton(uint8_t index0) {
     return false;
   }
 
+  // Burst must be contiguous: if another task preempts us between repeats, the
+  // fan sees a released button then a new press and toggles twice (2 beeps).
+  // ponytail: ISRs can still add µs jitter; wrap txRaw in a critical section if that ever matters.
+  const UBaseType_t prio = uxTaskPriorityGet(NULL);
+  vTaskPrioritySet(NULL, configMAX_PRIORITIES - 1);
   const RawCapture &raw = RAW_BY_BUTTON[index0];
   for (uint8_t r = 0; r < TX_REPEATS; r++) {
     txRaw(raw.pulses, raw.len);
     delayMicroseconds(TE_GAP_US);
-    yield();
   }
+  vTaskPrioritySet(NULL, prio);
 
   radioIdle();
   Serial.println(F("TX done"));

@@ -47,7 +47,7 @@ flowchart TD
 ## RF TX (`dio2raw`)
 
 1. `prepareOokTxDirect()` — FSK/OOK @ 433.92 MHz, `transmitDirect()`, DATA on GPIO27  
-2. Replay `RAW_BY_BUTTON[index]` pulse array (`+mark` / `-space` µs) × `TX_REPEATS`  
+2. Replay `RAW_BY_BUTTON[index]` pulse array (`+mark` / `-space` µs) × `TX_REPEATS`, loop task at max priority so no gap splits the burst (a gap = fan sees two presses)  
 3. `radioIdle()` — standby, DIO2 as input  
 
 All sources share **`requestTransmit(index0)`** → small queue (depth 4) → `serviceTxQueue()` → `transmitButton()`.
@@ -142,6 +142,7 @@ Constants ([`src/switches.cpp`](../src/switches.cpp)):
 | Name | Value | Role |
 |------|-------|------|
 | `DEBOUNCE_MS` | 50 | Mechanical debounce |
+| `LOCKOUT_MS` | 400 | Min time between accepted edges on one switch (late contact chatter) |
 | `SYNC_PAIR_MS` | 150 | Max gap between edges to count as one sync pair; also solo TX delay |
 | `SYNC_SETTLE_MS` | 1000 | Quiet time after last pair before acting; max gap between pairs |
 | `RESET_SYNC_PAIRS` | 3 | Sync pairs needed for Wi‑Fi reset |

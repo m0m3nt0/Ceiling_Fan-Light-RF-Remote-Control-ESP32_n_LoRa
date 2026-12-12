@@ -16,6 +16,9 @@ constexpr uint32_t DEBOUNCE_MS = 50;
 constexpr uint32_t SYNC_PAIR_MS = 150;
 constexpr uint32_t SYNC_SETTLE_MS = 1000;
 constexpr uint8_t RESET_SYNC_PAIRS = 3;
+// After an accepted edge, hold that switch's next edge this long: late contact
+// chatter settles back and is ignored; a real quick flip-back is only delayed.
+constexpr uint32_t LOCKOUT_MS = 400;
 
 struct SwitchInput {
   uint8_t pin;
@@ -26,11 +29,12 @@ struct SwitchInput {
   uint32_t lastEdgeMs;  // 0 = no unpaired edge
   bool soloPending;
   uint32_t soloFireMs;
+  uint32_t acceptMs;  // last accepted edge
 };
 
 static SwitchInput g_sw[] = {
-    {PIN_SW_FAN, 0, true, true, 0, 0, false, 0},
-    {PIN_SW_LIGHT, 7, true, true, 0, 0, false, 0},
+    {PIN_SW_FAN, 0, true, true, 0, 0, false, 0, 0},
+    {PIN_SW_LIGHT, 7, true, true, 0, 0, false, 0, 0},
 };
 
 static uint8_t g_syncCount = 0;
@@ -89,6 +93,7 @@ void switchesBegin() {
     s.lastEdgeMs = 0;
     s.soloPending = false;
     s.soloFireMs = 0;
+    s.acceptMs = s.lastChangeMs - LOCKOUT_MS;
   }
   g_syncCount = 0;
 }
@@ -103,8 +108,10 @@ void switchesPoll() {
       s.lastRaw = raw;
       s.lastChangeMs = now;
     }
-    if (raw != s.stable && (now - s.lastChangeMs) >= DEBOUNCE_MS) {
+    if (raw != s.stable && (now - s.lastChangeMs) >= DEBOUNCE_MS &&
+        (now - s.acceptMs) >= LOCKOUT_MS) {
       s.stable = raw;
+      s.acceptMs = now;
       s.lastEdgeMs = now ? now : 1;
       Serial.print(F("switch GPIO"));
       Serial.print(s.pin);

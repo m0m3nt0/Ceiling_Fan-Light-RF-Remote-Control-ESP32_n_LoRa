@@ -81,6 +81,8 @@ If home Wi‑Fi fails, the device stays in SoftAP so you can fix credentials.
 
 Change **one** switch → after ~150 ms (to check for a sync partner) → send that RF toggle.
 
+The same switch can't register another flip for **400 ms**, so a flickering contact doesn't send twice. A fast flip back is just delayed, not lost.
+
 ### Sync pairs (both nearly together)
 
 Both switches change within **~150 ms** of each other = one **sync pair**. The switches sit side by side, so one finger sweeping across both counts.
@@ -141,4 +143,5 @@ Different remote? Follow [capturing.md](capturing.md).
 | `*.local` doesn’t open | mDNS: try the IP from Settings while on SoftAP, or check router client list after STA join |
 | STA fails | Wrong password; device falls back to SoftAP automatically |
 | Accidental Wi‑Fi reset | Only happens on **3 sync pairs**; solo toggles are safe |
+| Two beeps from one flip | Watch Serial: two `TX` lines = switch reported two flips (check wiring/switch); one `TX` line = RF burst split (report it) |
 | Web shows Closed but light is off | Status is **switch contact**, not fixture state |
